@@ -1,5 +1,5 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -7,9 +7,11 @@ class Settings(BaseSettings):
     DB_USER: str = Field(default="postgres")
     DB_PORT: int = Field(default="5432")
     DB_PASSWORD: str
-    DB_NAME: str 
+    DB_NAME: str
     TEST_DATABASE_URL: str | None = None
-    
+
+    allowed_origins: tuple[str, ...] = ()
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -23,5 +25,5 @@ class Settings(BaseSettings):
             f"@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
         )
 
-settings = Settings()
 
+settings = Settings()

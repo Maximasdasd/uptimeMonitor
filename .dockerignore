@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!pyproject.toml
+!poetry.lock
+!api/
+!api/uptimemonitor/
+!api/uptimemonitor/**/*.py
