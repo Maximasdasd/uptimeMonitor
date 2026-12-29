@@ -56,3 +56,8 @@ class MeResponse(BaseModel):
     user: UserResponse
     csrf_token: str
     email_verified: bool
+    verification_delivery: str | None
+
+
+class VerifyEmail(BaseModel):
+    token: str = Field(min_length=1, max_length=128)

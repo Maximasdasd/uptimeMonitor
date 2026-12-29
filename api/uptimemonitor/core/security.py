@@ -1,7 +1,11 @@
 import hashlib
+import hmac
 import secrets
 
 from pwdlib import PasswordHash
+
+from uptimemonitor.core.config import settings
+from uptimemonitor.core.exceptions import MailUnavailable
 
 
 class SecurityService:
@@ -20,6 +24,18 @@ class SecurityService:
 
     def generate_token(self) -> str:
         return secrets.token_urlsafe(32)
+
+    @staticmethod
+    def mail_key() -> bytes:
+        key = settings.MAIL_TOKEN_KEY
+        if not key or len(key.get_secret_value()) < 32:
+            raise MailUnavailable()
+        return key.get_secret_value().encode()
+
+    def mail_token(self, nonce: str, purpose: str, user_id: int, email: str) -> str:
+        # Очередь хранит только случайный nonce. Ключ доступен API и dispatcher.
+        context = f"account-mail:v1:{nonce}:{purpose}:{user_id}:{email}"
+        return hmac.new(self.mail_key(), context.encode(), "sha256").hexdigest()
 
     def hash_token(self, token: str) -> str:
         hash_object = hashlib.sha256(token.encode())

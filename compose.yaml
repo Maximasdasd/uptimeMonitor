@@ -5,7 +5,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    environment:
+    environment: &app-env
+      MAIL_TOKEN_KEY: ${MAIL_TOKEN_KEY:-}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8000}
       DB_HOST: db
       DB_PORT: "5432"
       DB_USER: ${DB_USER:-postgres}
@@ -19,6 +21,32 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: ["mail"]
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  dispatcher:
+    profiles: ["mail"]
+    image: uptimemonitor-api:local
+    pull_policy: never
+    command: ["python", "-m", "uptimemonitor.dispatcher"]
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      <<: *app-env
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-noreply@uptimemonitor.test}
+      SMTP_SECURITY: ${SMTP_SECURITY:-plain}
 
   db:
     image: postgres:18

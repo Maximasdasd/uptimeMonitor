@@ -9,13 +9,17 @@ from starlette.exceptions import HTTPException
 
 from uptimemonitor.core.exceptions import (
     AccountLoginLimitError,
+    AlreadyVerified,
     AppError,
     ClientAddressError,
     EmailAlreadyExistsError,
+    InvalidActionToken,
     InvalidCredentialsError,
     InvalidCsrfTokenError,
     InvalidOriginError,
     IpLoginLimitError,
+    MailLimit,
+    MailUnavailable,
     SessionNotFoundError,
     UsernameAlreadyExistsError,
     UserNotFoundError,
@@ -23,6 +27,10 @@ from uptimemonitor.core.exceptions import (
 from uptimemonitor.schemas.errors import ErrorBody, ErrorResponse, ValidationIssue
 
 ERROR_STATUS_CODES = {
+    AlreadyVerified: 409,
+    InvalidActionToken: 400,
+    MailLimit: 429,
+    MailUnavailable: 503,
     ClientAddressError: 400,
     InvalidCredentialsError: 401,
     SessionNotFoundError: 401,

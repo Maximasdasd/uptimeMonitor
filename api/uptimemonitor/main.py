@@ -3,6 +3,7 @@ from uuid import uuid4
 from fastapi import FastAPI, Request
 
 from uptimemonitor.error_handlers import exception_handlers
+from uptimemonitor.routers.account_pages import pages
 from uptimemonitor.routers.auth import authrouter
 from uptimemonitor.routers.users import usersrouter
 
@@ -23,6 +24,7 @@ async def request_id_middleware(request: Request, call_next):
     return response
 
 
+app.include_router(pages)
 app.include_router(authrouter, prefix="/api/v1/auth", tags=["Auth"])
 app.include_router(usersrouter, prefix="/api/v1", tags=["Users"])
 

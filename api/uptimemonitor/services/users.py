@@ -21,6 +21,7 @@ from uptimemonitor.repositories.login_failures import LoginFailureRepository
 from uptimemonitor.repositories.session import SessionRepository
 from uptimemonitor.repositories.users import UserRepository
 from uptimemonitor.schemas.users_schemas import UserCreate, UserLogin, UserResponse
+from uptimemonitor.services.verification import VerificationService
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ class UsersService:
     def __init__(
         self,
         session: AsyncSession,
+        verification: VerificationService,
         user_repository: UserRepository,
         security: SecurityService,
         session_repository: SessionRepository,
@@ -45,19 +47,16 @@ class UsersService:
         self.session_repository = session_repository
         self.login_failure = login_failure
         self.session = session
+        self.verification = verification
 
     async def register(self, user_data: UserCreate) -> UserResponse:
-        check_username = await self.user_repository.get_by_username(user_data.username)
-        check_email = await self.user_repository.get_by_email(user_data.email)
-        if check_email is not None:
-            raise EmailAlreadyExistsError()
-        if check_username is not None:
-            raise UsernameAlreadyExistsError()
         password_hash = await run_in_threadpool(self.security.hash_password, user_data.password)
         try:
-            user = await self.user_repository.register(
-                user_data.username, user_data.email, password_hash
-            )
+            async with self.session.begin():
+                user = await self.user_repository.register(
+                    user_data.username, user_data.email, password_hash
+                )
+                await self.verification.issue(user)
         except IntegrityError as exc:
             constraint_name = getattr(exc.orig.__cause__, "constraint_name", None)
             if constraint_name == "uq_user_username":
@@ -75,7 +74,6 @@ class UsersService:
 
     async def authenticate(self, user_data: UserLogin) -> User:
         async with self.session.begin():
-            # транказцию открываю в сервисе изза того чтобы блокировка постри понимала когда переставать работать
             if "@" in user_data.login:
                 user = await self.user_repository.get_by_email(user_data.login)
             else:
@@ -114,13 +112,14 @@ class UsersService:
         )
 
     async def get_current_user(self, token_hash: str) -> tuple[User, UserSession]:
-        user_session = await self.session_repository.get_active_by_token_hash(token_hash)
-        if user_session is None:
-            raise SessionNotFoundError()
-        user = await self.user_repository.get_by_id(user_session.user_id)
-        if user is None:
-            raise UserNotFoundError()
-        return user, user_session
+        async with self.session.begin():
+            user_session = await self.session_repository.get_active_by_token_hash(token_hash)
+            if user_session is None:
+                raise SessionNotFoundError()
+            user = await self.user_repository.get_by_id(user_session.user_id)
+            if user is None:
+                raise UserNotFoundError()
+            return user, user_session
 
     async def logout(self, session_id: int) -> None:
         await self.session_repository.revoke(session_id)

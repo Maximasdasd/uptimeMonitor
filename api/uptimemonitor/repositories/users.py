@@ -35,13 +35,12 @@ class UserRepository:
             role_id=role_id,
             created_at=created_at,
         )
-        try:
-            self.session.add(user)
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
+        self.session.add(user)
+        await self.session.flush()
         return user
+
+    async def lock(self, user_id: int) -> User | None:
+        return await self.session.get(User, user_id, with_for_update=True, populate_existing=True)
 
     async def get_by_id(self, user_id: int) -> User | None:
         return await self.session.get(User, user_id)

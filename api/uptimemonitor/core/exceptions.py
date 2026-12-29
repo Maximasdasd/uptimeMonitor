@@ -50,3 +50,23 @@ class InvalidCsrfTokenError(AppError):
 class ClientAddressError(AppError):
     code = "client_address_unavailable"
     message = "Не удалось определить IP-адрес клиента."
+
+
+class InvalidActionToken(AppError):
+    code = "invalid_account_token"
+    message = "Ссылка недействительна или устарела."
+
+
+class AlreadyVerified(AppError):
+    code = "email_already_verified"
+    message = "Почта уже подтверждена."
+
+
+class MailLimit(AppError):
+    code = "mail_limit_exceeded"
+    message = "Повторите запрос позже."
+
+
+class MailUnavailable(AppError):
+    code = "mail_unavailable"
+    message = "Отправка писем временно недоступна."

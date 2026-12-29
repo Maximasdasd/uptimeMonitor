@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from pydantic import SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -70,6 +71,7 @@ async def sessions(database_url, monkeypatch):
         try:
             monkeypatch.setitem(app.dependency_overrides, get_async_session, test_session)
             monkeypatch.setattr(settings, "allowed_origins", (ORIGIN,))
+            monkeypatch.setattr(settings, "MAIL_TOKEN_KEY", SecretStr(token_urlsafe(48)))
             yield factory
         finally:
             # Удаляем только свою схему после успешного CREATE и фиксации транзакции.

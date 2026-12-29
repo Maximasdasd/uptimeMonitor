@@ -1,27 +1,49 @@
 # UptimeMonitor
 
-
-## Структура папок
-
-```text
-uptimeMonitor/
-├── api/
-│   ├── uptimemonitor/  # общий Python-бэкенд; API, затем worker и dispatcher
-│   └── tests/         # тесты бэкенда
-├── migrations/        # Alembic
-├── docs/              # архитектура, учебный план и тематическая документация
-└── pyproject.toml     # зависимости и установка пакета из api
-```
-
-Frontend на React будет добавлен отдельно. Существующие пустые `monitor/` и
-`alerts/` пока не используются; разные процессы будут использовать общий пакет.
-
 ## Шпаргалка для разработки в PowerShell
 
 Запусти Docker Desktop и открой PowerShell в корне проекта. При первой настройке
 подготовь `.env` по образцу `.env.example` и выполни `poetry install --with dev`.
 
+### Запуск в Docker с локальной почтой
+
+При первой настройке запиши в `MAIL_TOKEN_KEY` файла `.env` случайный ключ
+длиной от 32 символов. Сгенерировать его можно локально командой
+`poetry run python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+API и dispatcher используют один ключ. Его замена сделает ожидающие письма недействительными.
+
+Останови локальный Uvicorn через `Ctrl+C`. Из корня проекта выполни
+
+```powershell
+docker compose up -d --wait db
+$env:DB_HOST = "127.0.0.1"
+$env:DB_PORT = "5433"
+poetry run alembic upgrade head
+docker compose --profile mail up -d --build --wait api mailpit dispatcher
+```
+
+1. В [Swagger](http://localhost:8000/docs) вызови `POST /api/v1/auth/register`
+   с уникальным именем, адресом вроде `tester@example.org` и паролем длиной от 12 символов.
+2. Открой [Mailpit](http://127.0.0.1:8025), перейди по ссылке из письма и нажми
+   «Подтвердить почту». Ссылка действует 24 часа и срабатывает один раз.
+3. В том же Swagger войди через `POST /api/v1/auth/login` и вызови `GET /api/v1/me`.
+   Ожидается `email_verified: true`. Поле `verification_delivery` показывает статус отправки.
+
+Для нового письма после входа вызови `POST /api/v1/auth/resend-verification`.
+Передай `csrf_token` из ответа входа в заголовке `X-CSRF-Token`.
+Между письмами должна пройти минута. Первое письмо входит в лимит пяти за час.
+После повторного запроса используй последнюю ссылку.
+
+Повтори команду после изменения кода. Если код прежний, можно опустить `--build`.
+
+- `docker compose ps` — посмотреть состояние контейнеров.
+- `docker compose logs -f api` — смотреть логи API в Docker.
+- `docker compose --profile mail stop` — остановить контейнеры проекта.
+
 ### Каждый день — API с автоперезагрузкой
+
+Для писем оставь запущенными Mailpit и dispatcher из предыдущего раздела.
+Без dispatcher задания останутся в PostgreSQL до следующего запуска.
 
 ```powershell
 docker compose stop api                  # Освободить порт 8000
@@ -47,15 +69,20 @@ poetry run ruff format --check api       # Проверить форматиро
 poetry run pytest -q api/tests           # Запустить тесты
 ```
 
-### Запуск целиком в Docker
+## Структура папок
 
-Останови локальный Uvicorn. После применения миграций выполни
-`docker compose up -d --build --wait api`. Контейнер API подключается к `db:5432`.
-Повтори команду после изменения кода. Если код прежний, можно опустить `--build`.
+```text
+uptimeMonitor/
+├── api/
+│   ├── uptimemonitor/  # общий Python-бэкенд; API, затем worker и dispatcher
+│   └── tests/         # тесты бэкенда
+├── migrations/        # Alembic
+├── docs/              # архитектура, учебный план и тематическая документация
+└── pyproject.toml     # зависимости и установка пакета из api
+```
 
-- `docker compose ps` — посмотреть состояние контейнеров.
-- `docker compose logs -f api` — смотреть логи API в Docker.
-- `docker compose stop` — остановить контейнеры проекта.
+Frontend на React будет добавлен отдельно. Существующие пустые `monitor/` и
+`alerts/` пока не используются; разные процессы будут использовать общий пакет.
 
 ## Тесты авторизации
 
